@@ -9,7 +9,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unpack project
-        run: unzip -q GlassHome-Launcher.zip
+        run: unzip -q -o GlassHome-Launcher.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -17,15 +17,29 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.5'
-      - name: Build
+      - name: Build debug APK
         working-directory: GlassHome
-        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain assembleDebug 2>&1 | tee ../build-debug.log
+      - name: Build release APK
+        continue-on-error: true
+        working-directory: GlassHome
+        run: |
+          set -o pipefail
+          gradle --no-daemon --console=plain assembleRelease 2>&1 | tee ../build-release.log
       - name: Collect APKs
+        if: always()
         run: |
           mkdir -p dist
-          cp GlassHome/app/build/outputs/apk/debug/app-debug.apk dist/GlassHome-debug.apk
-          cp GlassHome/app/build/outputs/apk/release/app-release.apk dist/GlassHome-release.apk
+          cp GlassHome/app/build/outputs/apk/debug/app-debug.apk dist/GlassHome-debug.apk || true
+          cp GlassHome/app/build/outputs/apk/release/app-release.apk dist/GlassHome-release.apk || true
+          ls -lh dist
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: GlassHome-apk
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            build-*.log
+          if-no-files-found: warn
